@@ -1,80 +1,104 @@
-import { useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import Login from './components/Login';
-import Register from './components/Register';
-import Layout from './components/Layout';
-import Dashboard from './components/Dashboard';
-import Pacientes from './components/Pacientes';
-import FichaPaciente from './components/FichaPaciente';
-import Agenda from './components/Agenda';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { Header } from './components/layout/Header';
+import { Sidebar } from './components/layout/Sidebar';
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { Dashboard } from './pages/Dashboard';
+import { PatientDetail } from './pages/PatientDetail';
 
-function MainApp() {
-  const { user, loading } = useAuth();
-  const [view, setView] = useState('dashboard');
-  const [selectedPacienteId, setSelectedPacienteId] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { currentUser, isLoading } = useAuth();
 
-  if (loading) {
+  if (isLoading) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-black">Cargando...</p>
-        </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">Cargando...</p>
       </div>
     );
   }
 
-  if (!user) {
-    return authMode === 'login' ? (
-      <Login onToggle={() => setAuthMode('register')} />
-    ) : (
-      <Register onToggle={() => setAuthMode('login')} />
+  if (!currentUser) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return (
+    <>
+      <Header />
+      <div className="flex">
+        <Sidebar />
+        <main className="flex-1 bg-gray-50 min-h-[calc(100vh-5rem)]">{children}</main>
+      </div>
+    </>
+  );
+};
+
+const PublicRoute = ({ children }: { children: React.ReactNode }) => {
+  const { currentUser, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-600">Cargando...</p>
+      </div>
     );
   }
 
-  const handleSelectPaciente = (id: string) => {
-    setSelectedPacienteId(id);
-    setView('ficha');
-  };
+  if (currentUser) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
-  const handleBackToPacientes = () => {
-    setSelectedPacienteId(null);
-    setView('pacientes');
-  };
+  return <>{children}</>;
+};
 
-  const renderView = () => {
-    if (view === 'ficha' && selectedPacienteId) {
-      return <FichaPaciente pacienteId={selectedPacienteId} onBack={handleBackToPacientes} />;
-    }
-
-    switch (view) {
-      case 'dashboard':
-        return <Dashboard onNavigate={setView} />;
-      case 'pacientes':
-        return <Pacientes onSelectPaciente={handleSelectPaciente} />;
-      case 'agenda':
-        return <Agenda />;
-      default:
-        return <Dashboard onNavigate={setView} />;
-    }
-  };
-
+function AppContent() {
   return (
-    <Layout currentView={view} onNavigate={setView}>
-      {renderView()}
-    </Layout>
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicRoute>
+            <Register />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patient/:id"
+        element={
+          <ProtectedRoute>
+            <PatientDetail />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
   );
 }
 
 function App() {
   return (
-    <ErrorBoundary>
+    <BrowserRouter>
       <AuthProvider>
-        <MainApp />
+        <AppContent />
       </AuthProvider>
-    </ErrorBoundary>
+    </BrowserRouter>
   );
 }
 
